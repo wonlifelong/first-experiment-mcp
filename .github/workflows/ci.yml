@@ -1,0 +1,35 @@
+name: Scientific checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Install R and binary packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends r-base-core r-cran-ggplot2 r-cran-emmeans r-cran-lme4 r-cran-jsonlite r-cran-svglite fonts-dejavu-core
+          Rscript --vanilla -e 'stopifnot(capabilities("cairo"));library(ggplot2);library(lme4);library(emmeans);library(jsonlite);library(svglite);sessionInfo()'
+      - name: Install locked Python environment
+        run: uv sync --locked --python "${{ matrix.python }}"
+      - name: Check source and packaging
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+          uv build --wheel
+          python3 -c 'import glob,zipfile; assert "experiment/fit.R" in zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()'
+      - name: Test synthetic benchmarks, replay and stdio with real R
+        run: uv run --no-sync python -m pytest -q

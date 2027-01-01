@@ -1,0 +1,29 @@
+{
+  "kind": "hierarchical",
+  "treatment": "source",
+  "response": "mass_g",
+  "response_type": "continuous",
+  "sample_id": "seed",
+  "experimental_unit": "unit",
+  "sampling_unit": "seed",
+  "allocation": "observational",
+  "randomization": "Independent random maternal tree sampling",
+  "independent": true,
+  "block": "-",
+  "batch": "batch",
+  "subsampling": "nested",
+  "repeated": false,
+  "paired": false,
+  "fixed": [
+    "source"
+  ],
+  "random": [
+    "unit"
+  ],
+  "ratio_scale": true,
+  "features": [
+    "mass_g",
+    "width_mm",
+    "length_mm"
+  ]
+}

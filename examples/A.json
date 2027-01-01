@@ -1,0 +1,28 @@
+{
+  "kind": "RCBD",
+  "treatment": "source",
+  "response": "mass_g",
+  "response_type": "continuous",
+  "sample_id": "seed",
+  "experimental_unit": "unit",
+  "sampling_unit": "seed",
+  "allocation": "random_within_blocks",
+  "randomization": "Independent seed lots shuffled to tray positions within each bench using RNG 715",
+  "independent": true,
+  "block": "group",
+  "batch": "batch",
+  "subsampling": "biological",
+  "repeated": false,
+  "paired": false,
+  "fixed": [
+    "source",
+    "group"
+  ],
+  "random": [],
+  "ratio_scale": true,
+  "features": [
+    "mass_g",
+    "width_mm",
+    "length_mm"
+  ]
+}

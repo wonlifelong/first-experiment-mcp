@@ -1,0 +1,27 @@
+{
+  "kind": "observational",
+  "treatment": "source",
+  "response": "mass_g",
+  "response_type": "continuous",
+  "sample_id": "seed",
+  "experimental_unit": "unit",
+  "sampling_unit": "seed",
+  "allocation": "bulk_split",
+  "randomization": "none",
+  "independent": false,
+  "block": "-",
+  "batch": "batch",
+  "subsampling": "biological",
+  "repeated": false,
+  "paired": false,
+  "fixed": [
+    "source"
+  ],
+  "random": [],
+  "ratio_scale": true,
+  "features": [
+    "mass_g",
+    "width_mm",
+    "length_mm"
+  ]
+}
