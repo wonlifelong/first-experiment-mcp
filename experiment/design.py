@@ -60,6 +60,23 @@ class Design(BaseModel):
     features: list[str] = Field(default_factory=list, max_length=12)
 
 
+def numeric(values):
+    """Parse decimal literals as binary64. Flag nonzero literals rounded to zero."""
+
+    def parse(value):
+        literal = str(value)
+        if not re.fullmatch(
+            r"[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[Ee][+-]?[0-9]+)?", literal
+        ):
+            return np.nan
+        number = float(literal)
+        if number == 0 and re.search("[1-9]", literal.lower().split("e")[0]):
+            return np.nan
+        return number
+
+    return values.map(parse).astype(float)
+
+
 def audit(df, d):
     q = {
         k: f"Specify {k} from the protocol."
@@ -108,9 +125,9 @@ def audit(df, d):
         )
         return result, None
     f = df.copy()
-    f[y] = pd.to_numeric(f[y], errors="coerce")
+    f[y] = numeric(f[y])
     if f[y].isna().any() or not np.isfinite(f[y]).all():
-        issues.append("Nonfinite or nonnumeric response")
+        issues.append("Nonfinite, underflowing or nonnumeric response")
     g = f.groupby(u)
     counts.update(
         units=len(g),
@@ -201,7 +218,7 @@ def audit(df, d):
                 "Supply at least two distinct numeric features excluding design IDs"
             )
         else:
-            x = df[d.features].apply(pd.to_numeric, errors="coerce")
+            x = df[d.features].apply(numeric)
             if (
                 x.isna().any().any()
                 or not np.isfinite(x).all().all()

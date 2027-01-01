@@ -170,6 +170,16 @@ def test_random(data):
     r = analyze(data, "A.csv", d, "mixed")
     assert "variance" in r["model_results"]
     df = pd.read_csv(data / "A.csv")
+    # Balanced orthogonal random-intercept REML has an interior ANOVA solution.
+    m = df.pivot_table(index="group", columns="source", values="mass_g").to_numpy()
+    err = m - m.mean(axis=0) - m.mean(axis=1)[:, None] + m.mean()
+    mse = np.sum(err**2) / 6
+    ms_block = 4 * np.var(m.mean(axis=1), ddof=1)
+    variances = {row["grp"]: row["vcov"] for row in r["model_results"]["variance"]}
+    assert variances["Residual"] == pytest.approx(mse, rel=1e-4)
+    assert variances["block"] == pytest.approx((ms_block - mse) / 4, rel=1e-4)
+    for pair in r["model_results"]["tukey"]:
+        assert pair["SE"] == pytest.approx(np.sqrt(2 * mse / 3), rel=1e-4)
     df["mass_g"] = np.repeat([2, 4, 6, 8, 3, 5, 7, 5, 4, 3, 8, 5], 20)
     df.to_csv(data / "s.csv", index=False)
     assert "Singular" in analyze(data, "s.csv", d, "mixed")["issues"][0]
