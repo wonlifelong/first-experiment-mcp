@@ -10,8 +10,9 @@ import openpyxl
 import pytest
 
 from benchmark import generate
+from experiment import engine
 from experiment.design import Design, audit
-from experiment.engine import analyze, read, validate_model
+from experiment.engine import analyze, read
 from experiment.server import dispatch
 
 
@@ -92,7 +93,7 @@ def test_nine_complete_blocks_real_r(tmp_path, trial):
         {"tukey": [{**model["tukey"][0], "p.value": None}]},
     ]:
         with pytest.raises((ValueError, KeyError)):
-            validate_model(model | change, result)
+            engine.validate_model(model | change, result)
 
 
 @pytest.mark.parametrize("fault", ["timeout", "missing", "partial", "mismatch"])
