@@ -1,0 +1,27 @@
+{
+  "kind": "RCBD",
+  "treatment": "gen",
+  "response": "yield",
+  "response_type": "continuous",
+  "sample_id": "plot",
+  "experimental_unit": "plot",
+  "sampling_unit": "whole plot yield t/ha",
+  "allocation": "random_within_blocks",
+  "randomization": "RCBD per agridat 1.27 clewer.wheat and Clewer & Scarisbrick Example 10.1. Original randomization log unavailable.",
+  "independent": true,
+  "block": "block",
+  "batch": "-",
+  "subsampling": "none",
+  "repeated": false,
+  "paired": false,
+  "fixed": [
+    "gen",
+    "block"
+  ],
+  "random": [],
+  "ratio_scale": true,
+  "font": "sans",
+  "language": "en",
+  "diamond": true,
+  "features": []
+}

@@ -32,4 +32,6 @@ jobs:
           uv build --wheel
           python3 -c 'import glob,zipfile; assert "experiment/fit.R" in zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()'
       - name: Test synthetic benchmarks, replay and stdio with real R
-        run: uv run --no-sync python -m pytest -q
+        run: uv run --no-sync python -m pytest -q --ignore=examples/wheat
+      - name: Verify public clewer.wheat RCBD, six Tukey contrasts and exact permutation test
+        run: uv run --no-sync python -m pytest -v examples/wheat/test_wheat.py

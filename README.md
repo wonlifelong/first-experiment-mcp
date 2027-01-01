@@ -29,6 +29,10 @@ Configure your MCP client with absolute paths. Windows accepts forward slashes i
 
 On Unix use /absolute/project/.venv/bin/first-experiment-mcp. Restart the client. Ask it to inspect A.csv, then supply the object in [A.json](examples/A.json) as design to recommend_statistical_model and generate_reproducible_report. Missing metadata produces questions. No session stores design choices. Pass them again on each call.
 
+## Public wheat trial
+
+[Run the Clewer wheat case · 小麦案例](examples/wheat/README.md) with the 12 original plots from agridat 1.27. Run `uv run --locked python examples/wheat/run_case.py` from the repository root for an RCBD report and independent checks.
+
 ## What changes the answer?
 
 All four fictional tables contain four provenances × three numbered groups × twenty seeds. Seed 715 fixes the generator. Never use these fixtures as evidence for a real population.
@@ -72,4 +76,4 @@ From the repository run uv run python /absolute/workspace/runs/ID/replay.py. Rep
 
 ## Continuous integration
 
-The workflow in .github/workflows/ci.yml runs on pushes, pull requests and manual dispatch. It targets Ubuntu 24.04 with Python 3.11 and 3.14, installs distribution R binaries, checks the lockfile, Ruff, wheel contents and the full synthetic test suite. It does not upload analysis artifacts. A local run cannot certify the GitHub runner environment.
+The workflow in .github/workflows/ci.yml runs on pushes, pull requests and manual dispatch. It targets Ubuntu 24.04 with Python 3.11 and 3.14, installs distribution R binaries, checks the lockfile, Ruff, wheel contents the full synthetic test suite and a separate public wheat regression step. It does not upload analysis artifacts. A local run cannot certify the GitHub runner environment.
