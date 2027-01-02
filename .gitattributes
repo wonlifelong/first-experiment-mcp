@@ -1,1 +1,3 @@
 examples/wheat/clewer.wheat.txt -text whitespace=cr-at-eol
+examples/potato/eden.potato.txt -text whitespace=cr-at-eol
+r-packages.txt text eol=lf

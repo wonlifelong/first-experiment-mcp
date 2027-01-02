@@ -6,7 +6,7 @@ from itertools import combinations
 import numpy as np
 import pytest
 from run_case import prepare, reference
-from scipy.stats import f, studentized_range
+from scipy.stats import f, studentized_range, t
 
 from experiment.server import dispatch
 
@@ -66,10 +66,22 @@ def test_emmeans_and_all_tukey_pairs(analysis, baseline):
     pairs = {p["contrast"]: p for p in r["tukey"]}
     assert len(pairs) == len(r["tukey"]) == 6
     scale = np.sqrt(baseline["error_ss"] / 6 / 3)
+    mean_width = t.ppf(0.975, 6) * scale
+    pair_width = studentized_range.ppf(0.95, 4, 6) * scale
+    for row in r["means"]:
+        mean = means[row["trt"]]
+        assert row["df"] == 6
+        assert [row["lower.CL"], row["upper.CL"]] == pytest.approx(
+            [mean - mean_width, mean + mean_width]
+        )
     for a, b in combinations(means, 2):
         row = pairs[f"{a} - {b}"]
         delta = means[a] - means[b]
         assert row["estimate"] == pytest.approx(delta)
+        assert row["df"] == 6
+        assert [row["lower.CL"], row["upper.CL"]] == pytest.approx(
+            [delta - pair_width, delta + pair_width]
+        )
         assert row["p.value"] == pytest.approx(
             studentized_range.sf(abs(delta) / scale, 4, 6), abs=1e-6
         )

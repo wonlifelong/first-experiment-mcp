@@ -1,0 +1,21 @@
+{
+  "kind": "RCBD",
+  "treatment": "trt",
+  "response": "yield",
+  "response_type": "continuous",
+  "sample_id": "plot",
+  "experimental_unit": "plot",
+  "sampling_unit": "whole plot harvested yield (lb per plot)",
+  "allocation": "random_within_blocks",
+  "randomization": "Eden and Fisher (1929), p. 207, explicitly state a strictly random arrangement in the 1926 experiment; Figure 3 gives the completed allocation within four blocks.",
+  "independent": true,
+  "block": "block",
+  "batch": "-",
+  "subsampling": "none",
+  "repeated": false,
+  "paired": false,
+  "fixed": ["trt", "block"],
+  "random": [],
+  "ratio_scale": true,
+  "features": []
+}
