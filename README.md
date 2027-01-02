@@ -4,10 +4,12 @@ A local stdio server for teaching experimental design with forestry data. MIT li
 
 ## Quick start
 
-Install uv and R with Cairo graphics and a current CRAN library. In R run
+Install uv and R 4.6.0 with Cairo graphics. From the repository root install the pinned direct R dependencies and check their versions:
 
-```r
-install.packages(c("ggplot2","lme4","emmeans","jsonlite","svglite"), repos="https://cloud.r-project.org")
+On macOS, install XQuartz before running the R dependency check so CRAN R can load its Cairo PDF libraries. The check creates and verifies a temporary PDF.
+
+```sh
+Rscript --vanilla scripts/r_dependencies.R --install
 ```
 
 From this repository run
@@ -19,7 +21,7 @@ uv run pytest -q
 uv run ruff check .
 ```
 
-Set RSCRIPT to the absolute executable if Rscript is outside PATH. R_LIBS_USER may point to a compatible package library. The demo creates a fresh synthetic workspace and prints its path. Tests require local asyncio support, including loopback on Windows. R package versions are recorded per run. There is no portable R lockfile yet.
+Set RSCRIPT to the absolute executable if Rscript is outside PATH. R_LIBS_USER may point to a compatible package library. The demo creates a fresh synthetic workspace and prints its path. Tests require local asyncio support, including loopback on Windows. R direct dependency versions are pinned in `r-packages.txt` and enforced in CI. Transitive dependencies resolve for each platform and their actual versions are recorded in session.txt; a complete portable transitive lockfile is not yet provided.
 
 Configure your MCP client with absolute paths. Windows accepts forward slashes in JSON.
 
@@ -32,6 +34,8 @@ On Unix use /absolute/project/.venv/bin/first-experiment-mcp. Restart the client
 ## Public wheat trial
 
 [Run the Clewer wheat case · 小麦案例](examples/wheat/README.md) with the 12 original plots from agridat 1.27. Run `uv run --locked python examples/wheat/run_case.py` from the repository root for an RCBD report and independent checks.
+
+[Run the Eden–Fisher potato case · 马铃薯真实研究](examples/potato/README.md) to reproduce Table VII of the 1929 article using all 64 plots of its randomized 1926 experiment. Run `uv run --locked python examples/potato/reproduce.py` for a reproducible report and independently calculated ANOVA, effect size, mean intervals and 120 Tukey comparisons.
 
 ## What changes the answer?
 
@@ -78,4 +82,4 @@ From the repository run uv run python /absolute/workspace/runs/ID/replay.py. Rep
 
 ## Continuous integration
 
-The workflow in .github/workflows/ci.yml runs on pushes, pull requests and manual dispatch. It targets Ubuntu 24.04 with Python 3.11 and 3.14, installs distribution R binaries, checks the lockfile, Ruff, wheel contents, the full synthetic test suite and a separate public wheat regression step. It does not upload analysis artifacts. A local run cannot certify the GitHub runner environment.
+The workflow in .github/workflows/ci.yml runs on pushes, pull requests and manual dispatch. It targets Ubuntu 24.04 with Python 3.11 and 3.14, Windows with Python 3.11, and macOS with Python 3.14. Each job checks the Python lockfile and exact direct R versions, Ruff, wheel contents, synthetic benchmarks, real MCP stdio transport and both public data regressions. It does not upload analysis artifacts. See [AUDIT.md](AUDIT.md) for verification scope and limitations. CI outcomes must be read from the individual runner results.

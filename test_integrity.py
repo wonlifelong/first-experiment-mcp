@@ -91,6 +91,8 @@ def test_nine_complete_blocks_real_r(tmp_path, trial):
         {"tukey": []},
         {"tukey": model["tukey"] * 2},
         {"tukey": [{**model["tukey"][0], "p.value": None}]},
+        {"tukey": [{**model["tukey"][0], "lower.CL": None}]},
+        {"tukey": [{**model["tukey"][0], "df": 999}]},
     ]:
         with pytest.raises((ValueError, KeyError)):
             engine.validate_model(model | change, result)

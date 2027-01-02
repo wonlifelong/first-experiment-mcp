@@ -85,7 +85,8 @@ def validate_model(model, result):
 
     if number(model["residual_sd"]) <= 0:
         raise ValueError
-    if "anova" in result:
+    fixed = "anova" in result
+    if fixed:
         for key in ("F", "p"):
             if not np.isclose(
                 result["anova"][key],
@@ -113,6 +114,8 @@ def validate_model(model, result):
             v["upper.CL"]
         ):
             raise ValueError
+        if fixed and number(v["df"]) != result["anova"]["error_df"]:
+            raise ValueError
     pending = {frozenset(pair) for pair in combinations(means, 2)}
     for row in model["tukey"]:
         a, b = row["contrast"].split(" - ")
@@ -122,12 +125,18 @@ def validate_model(model, result):
         pending.remove(key)
         if not 0 <= number(row["p.value"]) <= 1 or number(row["SE"]) <= 0:
             raise ValueError
+        estimate = number(row["estimate"])
         if not np.isclose(
-            number(row["estimate"]),
+            estimate,
             means[a]["mean"] - means[b]["mean"],
             rtol=1e-7,
             atol=1e-12,
         ):
+            raise ValueError
+        lower, upper = ("lower.CL", "upper.CL") if fixed else ("asymp.LCL", "asymp.UCL")
+        if not number(row[lower]) <= estimate <= number(row[upper]):
+            raise ValueError
+        if fixed and number(row["df"]) != result["anova"]["error_df"]:
             raise ValueError
     if pending:
         raise ValueError
