@@ -12,13 +12,13 @@ font <- d$font
 theme_set(theme_minimal(base_size=12, base_family=font) + theme(legend.position="none",panel.grid.minor=element_blank()))
 palette <- c("#0072B2","#D55E00","#009E73","#CC79A7","#E69F00","#56B4E9","#000000","#F0E442")
 paint <- function(p,name){
- if (length(levels(raw$trt))<=8) p <- p + scale_colour_manual(values=palette)
+ if (nlevels(if(name=='block_profiles') a$block else raw$trt)<=length(palette)) p <- p + scale_colour_manual(values=palette)
  ggsave(paste0(name,".svg"),p,device=svglite,width=7,height=5)
  ggsave(paste0(name,".pdf"),p,device=cairo_pdf,width=7,height=5)
  ggsave(paste0(name,".png"),p,width=7,height=5,dpi=400,type="cairo")
 }
 axis_labels <- labs(x=if(zh)"处理" else d$treatment,y=d$response)
-points <- geom_jitter(width=.13,height=0,alpha=.54)
+points <- geom_point(position=position_jitter(width=.13,height=0,seed=715),alpha=.54)
 base <- ggplot(raw,aes(trt,y,colour=trt))+axis_labels
 if(d$diamond) base <- base + stat_summary(fun=mean,geom="point",shape=18,size=4,colour="black")
 paint(base+geom_boxplot(outlier.shape=NA,fill=NA)+points,"observations")
@@ -41,7 +41,8 @@ if(cfg$mode!="describe"){
  } else {
   fit <- if(d$kind=="RCBD") lm(y~block+trt,a) else lm(y~trt,a)
   emm <- emmeans(fit,~trt)
-  tests <- list(F_reference=anova(fit)["trt","F value"])
+  tab <- anova(fit)
+  tests <- list(F_reference=tab["trt","F value"],p_reference=tab["trt","Pr(>F)"])
  }
  ci <- as.data.frame(confint(emm))
  if(cfg$audit$mixed) names(ci)[(ncol(ci)-1):ncol(ci)] <- c("lower.CL","upper.CL")

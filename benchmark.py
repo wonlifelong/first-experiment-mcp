@@ -9,6 +9,11 @@ from pathlib import Path
 def generate(root):
     root.mkdir(exist_ok=True)
     for case in "ABCD":
+        for extension in ("csv", "json"):
+            dest = root / f"{case}.{extension}"
+            if dest.exists() or dest.is_symlink():
+                raise FileExistsError(dest)
+    for case in "ABCD":
         rng = random.Random(715)
         d = {
             "kind": {
@@ -46,8 +51,9 @@ def generate(root):
             "ratio_scale": True,
             "features": ["mass_g", "width_mm", "length_mm"],
         }
-        (root / f"{case}.json").write_text(json.dumps(d, indent=2))
-        with (root / f"{case}.csv").open("w", newline="") as out:
+        with (root / f"{case}.json").open("x", encoding="utf8") as metadata:
+            json.dump(d, metadata, indent=2)
+        with (root / f"{case}.csv").open("x", newline="") as out:
             w = csv.writer(out)
             w.writerow(
                 [
@@ -91,4 +97,8 @@ def generate(root):
 
 
 if __name__ == "__main__":
-    generate(Path("examples"))
+    from tempfile import mkdtemp
+
+    target = Path(mkdtemp(prefix="synthetic-", dir=Path.cwd()))
+    generate(target)
+    print(target)

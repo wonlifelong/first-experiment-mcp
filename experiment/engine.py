@@ -17,7 +17,7 @@ import statsmodels.formula.api as sm
 from scipy import stats
 from statsmodels.stats.anova import anova_lm
 
-from .design import audit
+from .design import audit, numeric
 
 
 def save(path, obj):
@@ -53,19 +53,84 @@ def read(root, name):
         book = openpyxl.load_workbook(
             io.BytesIO(data), read_only=True, keep_links=False
         )
-        if len(book.worksheets) != 1:
-            raise ValueError
-        rows = []
-        for row in book.active:
-            if any(c.data_type in ("f", "e") for c in row):
+        try:
+            if len(book.sheetnames) != 1 or len(book.worksheets) != 1:
                 raise ValueError
-            rows.append([c.value for c in row])
+            sheet = book.worksheets[0]
+            # Some exporters leave stale dimension metadata. Scan the actual rows.
+            sheet.reset_dimensions()
+            rows = []
+            for row in sheet:
+                if any(c.data_type in ("f", "e") for c in row):
+                    raise ValueError
+                rows.append([c.value for c in row])
+        finally:
+            book.close()
         df = pd.DataFrame(rows)
     df = df.astype("string").apply(lambda c: c.str.strip()).replace("", pd.NA)
     if len(df) < 2 or df.iloc[0].isna().any() or df.iloc[0].duplicated().any():
         raise ValueError
     df.columns = df.iloc[0].tolist()
     return df.iloc[1:].reset_index(drop=True), hashlib.sha256(data).hexdigest()
+
+
+def validate_model(model, result):
+    """Reject incomplete R output before exposing an inferential result."""
+    from itertools import combinations
+
+    def number(v):
+        if type(v) not in (int, float) or not np.isfinite(v):
+            raise ValueError
+        return v
+
+    if number(model["residual_sd"]) <= 0:
+        raise ValueError
+    if "anova" in result:
+        for key in ("F", "p"):
+            if not np.isclose(
+                result["anova"][key],
+                number(model[key + "_reference"]),
+                rtol=1e-7,
+                atol=1e-12,
+            ):
+                raise ValueError
+    else:
+        variance = {v["grp"]: number(v["vcov"]) for v in model["variance"]}
+        if not (variance["block"] > 0 and variance["Residual"] > 0):
+            raise ValueError
+
+    means = result["unit_descriptives"]
+    if len(model["means"]) != len(means) or {v["trt"] for v in model["means"]} != set(
+        means
+    ):
+        raise ValueError
+    for v in model["means"]:
+        # For complete blocks or one-way CRD the EMM is the treatment mean.
+        estimate = number(v["emmean"])
+        if not np.isclose(estimate, means[v["trt"]]["mean"], rtol=1e-7, atol=1e-12):
+            raise ValueError
+        if number(v["SE"]) <= 0 or not number(v["lower.CL"]) <= estimate <= number(
+            v["upper.CL"]
+        ):
+            raise ValueError
+    pending = {frozenset(pair) for pair in combinations(means, 2)}
+    for row in model["tukey"]:
+        a, b = row["contrast"].split(" - ")
+        key = frozenset((a, b))
+        if key not in pending:
+            raise ValueError
+        pending.remove(key)
+        if not 0 <= number(row["p.value"]) <= 1 or number(row["SE"]) <= 0:
+            raise ValueError
+        if not np.isclose(
+            number(row["estimate"]),
+            means[a]["mean"] - means[b]["mean"],
+            rtol=1e-7,
+            atol=1e-12,
+        ):
+            raise ValueError
+    if pending:
+        raise ValueError
 
 
 def analyze(root, name, d, mode="fit", expected=None):
@@ -177,7 +242,7 @@ def analyze(root, name, d, mode="fit", expected=None):
         },
     }
     save(folder / "params.json", params)
-    raw = pd.DataFrame({"y": pd.to_numeric(df[d.response]), "trt": df[d.treatment]})
+    raw = pd.DataFrame({"y": numeric(df[d.response]), "trt": df[d.treatment]})
     for key in ["trt", "block"]:
         labels = sorted(a[key].unique())
         mapping = {v: key[0].upper() + str(j + 1) for j, v in enumerate(labels)}
@@ -186,19 +251,8 @@ def analyze(root, name, d, mode="fit", expected=None):
         if key == "trt":
             raw[key] = raw[key].map(mapping)
     if d.features:
-        if (
-            len(set(d.features)) != len(d.features)
-            or len(d.features) < 2
-            or set(d.features)
-            & {d.experimental_unit, d.sample_id, d.treatment, d.block, d.batch}
-        ):
-            raise ValueError
-        x = df[d.features].apply(pd.to_numeric)
-        if x.isna().any().any() or not np.isfinite(x).all().all():
-            raise ValueError
-        x = x.groupby(df[d.experimental_unit]).mean()
-        if (x.std() == 0).any():
-            raise ValueError
+        # audit already validated the feature set and its unit-level variation.
+        x = df[d.features].apply(numeric).groupby(df[d.experimental_unit]).mean()
         x.to_csv(folder / "features.csv", index=False)
         warnings.append(
             "Exploratory Pearson correlations and standardized PCA on unit means, pooled across treatments."
@@ -222,37 +276,52 @@ if "issues" in result or "run" not in result:
     raise SystemExit("Replay blocked. Review input and local R.log.")
 print("Created runs/"+result["run"])
 """)
-    exe = os.environ.get("RSCRIPT") or shutil.which("Rscript")
-    if not exe or not Path(exe).is_absolute():
-        raise ValueError
-    proc = subprocess.run(
-        [exe, "--vanilla", "fit.R"],
-        cwd=folder,
-        check=False,
-        capture_output=True,
-        timeout=150,
-    )
-    (folder / "R.log").write_bytes(proc.stdout + proc.stderr)
-    if proc.returncode:
-        failure = {
-            "eligible": False,
-            "issues": [
-                "Singular or unstable fit"
-                if b"singular_or_unstable" in proc.stderr
-                else "R execution failed. Check local R.log"
-            ],
-            "run": folder.name,
-        }
+
+    def fail(reason):
+        failure = {"eligible": False, "issues": [reason], "run": folder.name}
         save(folder / "failure.json", failure)
         return failure
+
+    exe = os.environ.get("RSCRIPT") or shutil.which("Rscript")
+    if not exe or not Path(exe).is_absolute():
+        return fail("Configure an absolute RSCRIPT or put Rscript on PATH.")
+    try:
+        proc = subprocess.run(
+            [exe, "--vanilla", "fit.R"],
+            cwd=folder,
+            check=False,
+            capture_output=True,
+            timeout=150,
+        )
+    except subprocess.TimeoutExpired as exc:
+        (folder / "R.log").write_bytes((exc.stdout or b"") + (exc.stderr or b""))
+        return fail("R timed out after 150 seconds. Check local R.log.")
+    except OSError:
+        return fail("Cannot start Rscript. Check executable and permissions.")
+    (folder / "R.log").write_bytes(proc.stdout + proc.stderr)
+    if proc.returncode:
+        return fail(
+            "Singular or unstable fit"
+            if b"singular_or_unstable" in proc.stderr
+            else "R execution failed. Check local R.log"
+        )
     if proc.stderr:
         warnings.append("See R.log for package startup messages and warnings.")
     if mode != "describe":
-        r = json.loads((folder / "r.json").read_text(encoding="utf8"))
-        if not mixed and not np.isclose(
-            result["anova"]["F"], r["F_reference"], rtol=1e-7
+        try:
+            r = json.loads((folder / "r.json").read_text(encoding="utf8"))
+            validate_model(r, result)
+        except (
+            OSError,
+            KeyError,
+            TypeError,
+            ValueError,
+            AttributeError,
+            OverflowError,
         ):
-            raise ValueError
+            return fail(
+                "R results missing, malformed or inconsistent with unit estimates or ANOVA. Inspect local r.json and R.log."
+            )
         result["model_results"] = r
         result["interpretation"] = (
             "Treatment differences conditional on the stated design. Intervals for means are pointwise 95%. Contrasts use Tukey-adjusted p-values. No inference beyond sampled populations."
