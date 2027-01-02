@@ -6,6 +6,8 @@ A local stdio server for teaching experimental design with forestry data. MIT li
 
 Install uv and R 4.6.0 with Cairo graphics. From the repository root install the pinned direct R dependencies and check their versions:
 
+On macOS, install XQuartz before running the R dependency check so CRAN R can load its Cairo PDF libraries. The check creates and verifies a temporary PDF.
+
 ```sh
 Rscript --vanilla scripts/r_dependencies.R --install
 ```

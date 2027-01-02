@@ -17,4 +17,10 @@ for (i in seq_along(names)) {
     }
     loadNamespace(names[i])
 }
+pdf <- tempfile(fileext=".pdf")
+grDevices::cairo_pdf(pdf)
+plot.new()
+grDevices::dev.off()
+stopifnot(file.exists(pdf), file.info(pdf)$size > 0)
+unlink(pdf)
 sessionInfo()
