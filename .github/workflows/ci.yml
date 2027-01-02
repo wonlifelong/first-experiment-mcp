@@ -50,8 +50,11 @@ jobs:
           uv build --wheel
           uv run --no-sync python -c 'import glob,zipfile; assert "experiment/fit.R" in zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()'
       - name: Test synthetic benchmarks, replay and stdio with real R
-        run: uv run --no-sync python -m pytest -q --ignore=examples/wheat --ignore=examples/potato
+        run: uv run --no-sync python -m pytest -q --basetemp ci-synthetic --ignore=examples/wheat --ignore=examples/potato
       - name: Verify public clewer.wheat RCBD, six Tukey contrasts and exact permutation test
-        run: uv run --no-sync python -m pytest -v examples/wheat/test_wheat.py
+        run: uv run --no-sync python -m pytest -v --basetemp ci-wheat examples/wheat/test_wheat.py
       - name: Verify published Eden-Fisher potato trial and all 120 simultaneous intervals
-        run: uv run --no-sync python -m pytest -v examples/potato/test_potato.py
+        run: uv run --no-sync python -m pytest -v --basetemp ci-potato examples/potato/test_potato.py
+      - name: Print R diagnostics for failed public or synthetic CI fixtures
+        if: failure()
+        run: uv run --no-sync python -c 'from pathlib import Path; [print(p, p.read_text(encoding="utf-8", errors="replace")) for root in Path.cwd().glob("ci-*") for p in root.rglob("R.log")]'

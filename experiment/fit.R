@@ -22,7 +22,7 @@ paint <- function(p,name){
  ggsave(paste0(name,".pdf"),p,device=cairo_pdf,width=7,height=5)
  ggsave(paste0(name,".png"),p,device=ragg::agg_png,width=7,height=5,dpi=400)
  paths <- paste0(name,c(".svg",".pdf",".png"))
- if(any(!file.exists(paths)) || any(file.info(paths)$size <= 0)) stop("Plot output missing or empty")
+ if(any(!file.exists(paths)) || any(file.info(paths)$size <= 0)) stop("Plot output missing or empty: ",paste(paths[!file.exists(paths) | is.na(file.info(paths)$size) | file.info(paths)$size<=0],collapse=", "))
 }
 axis_labels <- labs(x=if(zh)"处理" else d$treatment,y=d$response)
 points <- geom_point(position=position_jitter(width=.13,height=0,seed=715),alpha=.54)
